@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.5] - 2026-12-14
+
+### Changed
+- Added tool execution concurrency semaphore (`MAX_CONCURRENT_TOOLS = 6`, configurable via `WINHELM_MAX_CONCURRENT_TOOLS`) in `src/tools/tool-wrapper.ts` so parallel tool batches queue cleanly without saturating CPU/disk I/O.
+- Added internal soft-timeout (`15000` ms default, configurable via `WINHELM_TOOL_TIMEOUT_MS`) for non-long-running tools to return a clean `TOOL_TIMEOUT` error before hitting MCP host request deadlines and dropping the session.
+- Added `target`, `__pycache__`, `venv`, and `coverage` to `DEFAULT_EXCLUDED_DIRS` in `src/engine/filesystem.ts`, capped `listDirectory` at `500` entries by default, and short-circuited `searchInFiles` once `100` matches are reached.
+
 ## [1.4.4] - 2026-11-19
 
 ### Changed (documentation only)
