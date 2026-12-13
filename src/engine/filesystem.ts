@@ -30,6 +30,10 @@ export const DEFAULT_EXCLUDED_DIRS = new Set([
   "logs",
   "build",
   "out",
+  "target",
+  "__pycache__",
+  "venv",
+  "coverage",
 ]);
 
 export function isExcludedDirectory(name: string, customExcludes?: string[]): boolean {
@@ -203,7 +207,8 @@ export async function editFileContent(
  */
 export async function listDirectory(
   dirPath = ".",
-  recursive = false
+  recursive = false,
+  maxEntries = 500
 ): Promise<DirectoryEntry[]> {
   const configManager = ConfigManager.getInstance();
   const pathCheck = configManager.checkPathAccess(dirPath, "read");
@@ -213,12 +218,14 @@ export async function listDirectory(
 
   const customExcludes = configManager.getConfig().searchExcludeDirs;
   const resolved = path.resolve(dirPath);
+  const results: DirectoryEntry[] = [];
 
-  async function scan(currentDir: string, depth = 0): Promise<DirectoryEntry[]> {
+  async function scan(currentDir: string, depth = 0): Promise<void> {
+    if (results.length >= maxEntries) return;
     const entries = await fs.readdir(currentDir, { withFileTypes: true });
-    const results: DirectoryEntry[] = [];
 
     for (const entry of entries) {
+      if (results.length >= maxEntries) break;
       const full = path.join(currentDir, entry.name);
       const isDir = entry.isDirectory();
       let size: number | null = null;
@@ -244,16 +251,16 @@ export async function listDirectory(
         recursive &&
         isDir &&
         depth < 3 &&
+        results.length < maxEntries &&
         !isExcludedDirectory(entry.name, customExcludes)
       ) {
-        const sub = await scan(full, depth + 1);
-        results.push(...sub);
+        await scan(full, depth + 1);
       }
     }
-    return results;
   }
 
-  return await scan(resolved);
+  await scan(resolved);
+  return results;
 }
 
 /**
@@ -275,7 +282,7 @@ export async function searchInFiles(
   const matches: SearchMatch[] = [];
 
   async function walk(dir: string, depth = 0): Promise<void> {
-    if (depth > 4) return;
+    if (depth > 4 || matches.length >= 100) return;
     let entries;
     try {
       entries = await fs.readdir(dir, { withFileTypes: true });
@@ -284,6 +291,7 @@ export async function searchInFiles(
     }
 
     for (const entry of entries) {
+      if (matches.length >= 100) break;
       if (isExcludedDirectory(entry.name, customExcludes)) {
         continue;
       }

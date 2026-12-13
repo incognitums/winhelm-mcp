@@ -20,6 +20,45 @@ import { preflightAbsoluteDeny } from "../permissions/preapproval-absolute-deny.
 import { normalizeSchemaV2ToolErrorResult } from "../errors/tool-error.js";
 import { translate as t } from "../i18n/messages.js";
 
+const MAX_CONCURRENT_TOOLS = Math.max(
+  1,
+  Number.parseInt(process.env.WINHELM_MAX_CONCURRENT_TOOLS || "6", 10) || 6
+);
+const DEFAULT_TOOL_SOFT_TIMEOUT_MS = Math.max(
+  1000,
+  Number.parseInt(process.env.WINHELM_TOOL_TIMEOUT_MS || "15000", 10) || 15000
+);
+const LONG_RUNNING_TOOLS = new Set([
+  "command_run",
+  "command_wait",
+  "terminal_run",
+]);
+
+let activeToolCount = 0;
+const toolWaitQueue: Array<() => void> = [];
+
+async function withToolSemaphore<T>(fn: () => Promise<T>): Promise<T> {
+  if (activeToolCount >= MAX_CONCURRENT_TOOLS) {
+    await new Promise<void>((resolve) => toolWaitQueue.push(resolve));
+  }
+  activeToolCount++;
+  try {
+    return await fn();
+  } finally {
+    activeToolCount--;
+    const next = toolWaitQueue.shift();
+    if (next) next();
+  }
+}
+
+function getSoftTimeoutMs(name: string, args: any): number | null {
+  if (LONG_RUNNING_TOOLS.has(name)) return null;
+  if (typeof args?.timeout_ms === "number" || typeof args?.timeoutMs === "number") {
+    return null;
+  }
+  return DEFAULT_TOOL_SOFT_TIMEOUT_MS;
+}
+
 function createPolicyError(
   code: string,
   message: string,
@@ -102,24 +141,62 @@ export function registerTracedTool(
     };
 
     const executeAndRecord = async (executionExtra: any) => {
-      try {
-        const result = await handler(args, executionExtra);
-        provenance.recordResult(
-          sessionKey,
-          name,
-          args ?? {},
-          result
-        );
-        return result;
-      } catch (err) {
-        provenance.recordThrownError(
-          sessionKey,
-          name,
-          args ?? {},
-          err
-        );
-        throw err;
-      }
+      const softTimeoutMs = getSoftTimeoutMs(name, args);
+      return await withToolSemaphore(async () => {
+        const execController = new AbortController();
+        const mergedExtra = executionExtra?.signal
+          ? executionExtra
+          : { ...executionExtra, signal: execController.signal };
+
+        let timer: NodeJS.Timeout | undefined;
+        try {
+          const runPromise = handler(args, mergedExtra);
+          const result =
+            softTimeoutMs === null
+              ? await runPromise
+              : await Promise.race([
+                  runPromise,
+                  new Promise<never>((_, reject) => {
+                    timer = setTimeout(() => {
+                      execController.abort();
+                      reject(
+                        new Error(
+                          `TOOL_SOFT_TIMEOUT: Tool "${name}" exceeded ${softTimeoutMs}ms soft limit`
+                        )
+                      );
+                    }, softTimeoutMs);
+                    if (timer.unref) timer.unref();
+                  }),
+                ]);
+          provenance.recordResult(
+            sessionKey,
+            name,
+            args ?? {},
+            result
+          );
+          return result;
+        } catch (err) {
+          provenance.recordThrownError(
+            sessionKey,
+            name,
+            args ?? {},
+            err
+          );
+          if (
+            err instanceof Error &&
+            err.message.startsWith("TOOL_SOFT_TIMEOUT:")
+          ) {
+            return createPolicyError(
+              "TOOL_TIMEOUT",
+              err.message.replace("TOOL_SOFT_TIMEOUT: ", ""),
+              "Retry with a narrower scope or path."
+            );
+          }
+          throw err;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      });
     };
 
     let executeTool = () => executeAndRecord(baseExecutionExtra);
