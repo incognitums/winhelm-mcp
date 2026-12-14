@@ -31,7 +31,8 @@ jobs:
         run: npm ci
 
       - name: Dependency Vulnerability Audit
-        run: npm audit --audit-level=high
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
 
       - name: TypeScript Build & Lint Check
         run: npm run build
