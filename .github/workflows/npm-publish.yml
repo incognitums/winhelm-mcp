@@ -40,7 +40,38 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $ver = $tag.TrimStart("v")
+          $lines = Get-Content -Path "CHANGELOG.md" -Encoding UTF8
+          $capture = $false
+          $out = @()
+          foreach ($line in $lines) {
+            if ($line -match "^## \[$([regex]::Escape($ver))\]") {
+              $capture = $true
+              continue
+            }
+            if ($capture -and $line -match "^## \[") {
+              break
+            }
+            if ($capture) {
+              $out += $line
+            }
+          }
+          $body = ($out -join "`n").Trim()
+          if ($body) {
+            Set-Content -Path "release-notes.md" -Value "# WinHelm $tag`n`n$body" -Encoding UTF8
+            "has_notes=true" >> $env:GITHUB_OUTPUT
+          } else {
+            "has_notes=false" >> $env:GITHUB_OUTPUT
+          }
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: WinHelm ${{ github.ref_name }}
+          body_path: ${{ steps.notes.outputs.has_notes == 'true' && 'release-notes.md' || '' }}
           generate_release_notes: true
