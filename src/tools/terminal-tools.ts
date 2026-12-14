@@ -16,7 +16,7 @@ export function registerTerminalTools(server: McpServer): void {
       timeout_ms: z
         .number()
         .optional()
-        .describe("Maximum execution time in milliseconds (default: 60000)"),
+        .describe("Maximum execution time in milliseconds (default: 15000)"),
     },
     async ({ command, cwd, timeout_ms }) => {
       if (ConfigManager.getInstance().isReadOnly()) {
@@ -26,10 +26,11 @@ export function registerTerminalTools(server: McpServer): void {
         };
       }
       try {
-        const res = await runPowerShell(command, { cwd, timeoutMs: timeout_ms });
+        const effectiveTimeout = timeout_ms ?? 15_000;
+        const res = await runPowerShell(command, { cwd, timeoutMs: effectiveTimeout });
         let output = "";
         if (res.timedOut) {
-          output += `[Command timed out after ${timeout_ms || 60000}ms]\n`;
+          output += `[Command timed out after ${effectiveTimeout}ms]\n`;
         }
         if (res.stdout) output += res.stdout;
         if (res.stderr) output += (output ? "\n[STDERR]\n" : "") + res.stderr;

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.7] - 2026-12-14
+
+### Changed
+- Added 15-second auto-detach (`AUTO_DETACH_TIMEOUT_MS = 15000`) for synchronous `command_run` calls without an explicit `timeout_ms`: returns `{ status: "still_running", run_id, hint }` instead of blocking past MCP host request deadlines, while leaving explicit `timeout_ms` termination semantics unchanged.
+- Lowered the default `timeout_ms` for `command_wait` and `terminal_run` from `60000` to `15000` ms.
+- Added `.gradle` to `DEFAULT_EXCLUDED_DIRS` in `src/engine/filesystem.ts`, added `includeIgnored` / `include_ignored` support (default `false`) to `file_search_ripgrep`, and skipped `target/`, `node_modules/`, `.git/`, `.gradle/`, `dist/`, and `build/` by default unless the search path targets inside them directly.
+
 ## [1.4.6] - 2026-12-14
 
 ### Changed

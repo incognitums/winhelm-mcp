@@ -26,6 +26,7 @@ import {
 export const DEFAULT_EXCLUDED_DIRS = new Set([
   "node_modules",
   ".git",
+  ".gradle",
   "dist",
   "logs",
   "build",
@@ -208,7 +209,8 @@ export async function editFileContent(
 export async function listDirectory(
   dirPath = ".",
   recursive = false,
-  maxEntries = 500
+  maxEntries = 500,
+  includeIgnored = false
 ): Promise<DirectoryEntry[]> {
   const configManager = ConfigManager.getInstance();
   const pathCheck = configManager.checkPathAccess(dirPath, "read");
@@ -252,7 +254,7 @@ export async function listDirectory(
         isDir &&
         depth < 3 &&
         results.length < maxEntries &&
-        !isExcludedDirectory(entry.name, customExcludes)
+        (includeIgnored || !isExcludedDirectory(entry.name, customExcludes))
       ) {
         await scan(full, depth + 1);
       }
@@ -269,7 +271,8 @@ export async function listDirectory(
 export async function searchInFiles(
   query: string,
   targetPath = ".",
-  filePattern = ""
+  filePattern = "",
+  includeIgnored = false
 ): Promise<SearchMatch[]> {
   const configManager = ConfigManager.getInstance();
   const pathCheck = configManager.checkPathAccess(targetPath, "read");
@@ -292,7 +295,7 @@ export async function searchInFiles(
 
     for (const entry of entries) {
       if (matches.length >= 100) break;
-      if (isExcludedDirectory(entry.name, customExcludes)) {
+      if (!includeIgnored && isExcludedDirectory(entry.name, customExcludes)) {
         continue;
       }
       const full = path.join(dir, entry.name);

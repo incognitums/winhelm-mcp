@@ -697,6 +697,7 @@ export interface PreparedGovernedCommandRun {
   stderrSink: GovernedSinkPlan | null;
   displayCommand: string;
   asyncRequested: boolean;
+  explicitTimeout: boolean;
 }
 
 const DEFAULT_CAPTURE_LIMIT_BYTES = 1_048_576;
@@ -759,6 +760,8 @@ export function preflightGovernedCommandRun(
   });
 
   let effectiveTimeoutMs: number;
+  const explicitTimeout =
+    input.timeout_ms !== undefined || legacyTimeout !== undefined;
   if (input.timeout_ms !== undefined) {
     effectiveTimeoutMs = validatePublicTimeoutMs(input.timeout_ms, {
       tool: "command_run",
@@ -863,17 +866,21 @@ export function preflightGovernedCommandRun(
       : null,
     displayCommand: base.displayCommand,
     asyncRequested: input.async === true,
+    explicitTimeout,
   };
 }
 
+const AUTO_DETACH_TIMEOUT_MS = 15_000;
+
 export interface GovernedCommandRunHandle {
   run_id: string;
-  status: "running";
+  status: "running" | "still_running";
   started_at_utc: string;
   pid: number | null;
   command: string;
   resolvedExecutable: string;
   cwd: string;
+  hint?: string;
 }
 
 export type GovernedCommandRunResult = RunFinalResult & {
@@ -947,11 +954,32 @@ export async function runCommandGoverned(
     };
   }
 
-  const firstWait = await manager.waitForRun(run, prepared.effectiveTimeoutMs);
+  const waitMs = prepared.explicitTimeout
+    ? prepared.effectiveTimeoutMs
+    : AUTO_DETACH_TIMEOUT_MS;
+  const firstWait = await manager.waitForRun(run, waitMs);
   let finalResult: RunFinalResult;
   if (firstWait.status === "still_running") {
-    // Sync timeout kills the run (accepted v1.3 behavior); command_wait
-    // timeouts never do.
+    if (!prepared.explicitTimeout) {
+      let pid: number | null = null;
+      try {
+        pid = native.pid();
+      } catch {
+        pid = null;
+      }
+      return {
+        run_id: run.run_id,
+        status: "still_running",
+        started_at_utc: run.started_at_utc,
+        pid,
+        command: input.command,
+        resolvedExecutable: prepared.plan.executable,
+        cwd: prepared.cwd,
+        hint: "Process is still running in background (auto-detached at 15s). Call command_wait with run_id and timeout_ms <= 15000 to poll.",
+      };
+    }
+    // Sync timeout kills the run when caller supplied an explicit timeout_ms
+    // (accepted v1.3 behavior); command_wait timeouts never do.
     run.timedOut = true;
     manager.terminate(run);
     await run.settlement;

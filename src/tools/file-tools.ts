@@ -368,6 +368,7 @@ export function registerFileTools(server: McpServer): void {
       page: z.number().optional().describe("Page number (1-based, default: 1)"),
       page_size: z.number().optional().describe("Results per page (default: 50, max: 200)"),
       context_lines: z.number().optional().describe("Lines of context around match (default: 0)"),
+      include_ignored: z.boolean().optional().describe("Include build/artifact directories such as target/, node_modules/, .gradle/, dist/, build/ (default: false)"),
     },
     async ({
       query,
@@ -378,6 +379,7 @@ export function registerFileTools(server: McpServer): void {
       page,
       page_size,
       context_lines,
+      include_ignored,
     }) => {
       try {
         const res = await searchCodebase({
@@ -389,6 +391,7 @@ export function registerFileTools(server: McpServer): void {
           page,
           pageSize: page_size,
           contextLines: context_lines,
+          includeIgnored: include_ignored,
         });
 
         const summary = renderRipgrepSearchSummary(res);

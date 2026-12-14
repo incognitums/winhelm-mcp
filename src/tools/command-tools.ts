@@ -144,7 +144,11 @@ export function registerCommandTools(server: McpServer): void {
           principalId: extra?.principalId,
         });
 
-        if (result.status === "running") {
+        if (
+          result.status === "running" ||
+          result.status === "still_running" ||
+          !("exit_code" in result)
+        ) {
           return {
             content: [
               {
@@ -187,12 +191,12 @@ export function registerCommandTools(server: McpServer): void {
         .max(4_294_967_294)
         .optional()
         .describe(
-          "Maximum wait in milliseconds (default: 60000). A wait timeout returns still_running and NEVER cancels or kills the run; 4294967295 and above are rejected."
+          "Maximum wait in milliseconds (default: 15000). A wait timeout returns still_running and NEVER cancels or kills the run; 4294967295 and above are rejected."
         ),
     },
     async ({ run_id, timeout_ms }, extra) => {
       try {
-        const waitTimeoutMs = validatePublicTimeoutMs(timeout_ms ?? 60_000, {
+        const waitTimeoutMs = validatePublicTimeoutMs(timeout_ms ?? 15_000, {
           tool: "command_wait",
           field: "timeout_ms",
         });

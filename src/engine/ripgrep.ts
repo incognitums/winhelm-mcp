@@ -99,6 +99,7 @@ export interface RipgrepOptions {
   page?: number;
   pageSize?: number;
   contextLines?: number;
+  includeIgnored?: boolean;
 }
 
 function splitLogicalLines(content: string): string[] {
@@ -439,7 +440,8 @@ export async function searchCodebase(
     const fallbackResults = await searchInFiles(
       options.query,
       targetPath,
-      options.filePattern
+      options.filePattern,
+      Boolean(options.includeIgnored)
     );
 
     const matches: RipgrepMatch[] = fallbackResults.map((m) => ({
@@ -491,6 +493,18 @@ export async function searchCodebase(
 
   if (options.filePattern) {
     args.push("-g", options.filePattern);
+  }
+
+  if (!options.includeIgnored) {
+    const defaultIgnores = ["target", "node_modules", ".git", ".gradle", "dist", "build"];
+    const targetSegments = new Set(
+      targetPath.split(/[\\/]+/).filter(Boolean).map((s) => s.toLowerCase())
+    );
+    for (const dir of defaultIgnores) {
+      if (!targetSegments.has(dir.toLowerCase())) {
+        args.push("-g", `!${dir}/**`);
+      }
+    }
   }
 
   // Context is hydrated after match pagination. This avoids mixing
