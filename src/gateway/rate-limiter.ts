@@ -37,8 +37,17 @@ export class RateLimiter {
       }
 
       const config = ConfigManager.getInstance().getConfig();
-      const limit = config.rateLimitPerMinute || 120;
-      const key = req.ip || req.socket.remoteAddress || "global";
+      const baseLimit = config.rateLimitPerMinute || 120;
+      const ip = req.ip || req.socket.remoteAddress || "global";
+      const rawSid = req.headers["mcp-session-id"];
+      const sessionId = typeof rawSid === "string" ? rawSid.trim() : "";
+      const isLoopback =
+        ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1";
+
+      // Key authenticated MCP sessions separately so multiple agents behind a
+      // local reverse proxy (127.0.0.1) do not share one 120 req/min bucket.
+      const key = sessionId ? `sess:${sessionId}` : `ip:${ip}`;
+      const limit = !sessionId && isLoopback ? Math.max(baseLimit, 600) : baseLimit;
       const now = Date.now();
 
       let record = this.clients.get(key);

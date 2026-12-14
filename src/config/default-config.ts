@@ -45,7 +45,7 @@ export const DEFAULT_CONFIG: ServerConfig = {
   allowedHosts: ["localhost", "127.0.0.1", "[::1]", "*.ts.net"],
   searchExcludeDirs: ["dist", "logs", "build", "out"],
   preferPwsh: true,
-  sessionIdleTimeoutMs: 45 * 60 * 1000,
+  sessionIdleTimeoutMs: 4 * 60 * 60 * 1000,
   maxConcurrentSessions: 100,
 };
 

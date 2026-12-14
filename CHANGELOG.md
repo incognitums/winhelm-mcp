@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.6] - 2026-12-14
+
+### Changed
+- Keyed `RateLimiter` in `src/gateway/rate-limiter.ts` by `mcp-session-id` (and raised the unkeyed loopback bucket to at least `600` req/min) so multiple agents behind a local reverse proxy (`127.0.0.1`) do not share a single `120` req/min limit.
+- Scoped the tool concurrency semaphore in `src/tools/tool-wrapper.ts` per session (`withSessionToolSemaphore`) and included queue wait time inside the 15s soft-timeout so one busy agent session cannot starve or stall another.
+- Increased default `sessionIdleTimeoutMs` from `45` minutes to `4` hours in `src/config/default-config.ts` and `src/gateway/streamable-gateway.ts`.
+- Added `.github/workflows/npm-publish.yml` to publish tagged releases (`v*`) to npm via `NPM_TOKEN`.
+
 ## [1.4.5] - 2026-12-14
 
 ### Changed

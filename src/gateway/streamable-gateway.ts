@@ -37,7 +37,7 @@ export class StreamableGateway {
   private authTokenResolver?: () => string | null | undefined;
 
   constructor(
-    idleTimeoutMs = 45 * 60 * 1000,
+    idleTimeoutMs = 4 * 60 * 60 * 1000,
     maxSessions = 100,
     authTokenResolver?: () => string | null | undefined
   ) {

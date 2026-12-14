@@ -34,20 +34,55 @@ const LONG_RUNNING_TOOLS = new Set([
   "terminal_run",
 ]);
 
-let activeToolCount = 0;
-const toolWaitQueue: Array<() => void> = [];
+interface SessionSemaphoreState {
+  active: number;
+  queue: Array<() => void>;
+}
 
-async function withToolSemaphore<T>(fn: () => Promise<T>): Promise<T> {
-  if (activeToolCount >= MAX_CONCURRENT_TOOLS) {
-    await new Promise<void>((resolve) => toolWaitQueue.push(resolve));
+const sessionSemaphores = new Map<string, SessionSemaphoreState>();
+
+async function withSessionToolSemaphore<T>(
+  semaphoreKey: string,
+  signal: AbortSignal,
+  fn: () => Promise<T>
+): Promise<T> {
+  let state = sessionSemaphores.get(semaphoreKey);
+  if (!state) {
+    state = { active: 0, queue: [] };
+    sessionSemaphores.set(semaphoreKey, state);
   }
-  activeToolCount++;
+
+  if (state.active >= MAX_CONCURRENT_TOOLS) {
+    await new Promise<void>((resolve, reject) => {
+      if (signal.aborted) {
+        reject(new Error("TOOL_SOFT_TIMEOUT: Aborted while waiting for tool slot"));
+        return;
+      }
+      const onSlot = () => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      };
+      const onAbort = () => {
+        const idx = state!.queue.indexOf(onSlot);
+        if (idx !== -1) state!.queue.splice(idx, 1);
+        reject(new Error("TOOL_SOFT_TIMEOUT: Timed out while waiting for tool slot"));
+      };
+      state!.queue.push(onSlot);
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+
+  state.active++;
   try {
     return await fn();
   } finally {
-    activeToolCount--;
-    const next = toolWaitQueue.shift();
-    if (next) next();
+    state.active--;
+    const next = state.queue.shift();
+    if (next) {
+      next();
+    } else if (state.active === 0 && state.queue.length === 0) {
+      sessionSemaphores.delete(semaphoreKey);
+    }
   }
 }
 
@@ -142,61 +177,63 @@ export function registerTracedTool(
 
     const executeAndRecord = async (executionExtra: any) => {
       const softTimeoutMs = getSoftTimeoutMs(name, args);
-      return await withToolSemaphore(async () => {
-        const execController = new AbortController();
-        const mergedExtra = executionExtra?.signal
-          ? executionExtra
-          : { ...executionExtra, signal: execController.signal };
+      const execController = new AbortController();
+      const mergedExtra = executionExtra?.signal
+        ? executionExtra
+        : { ...executionExtra, signal: execController.signal };
 
-        let timer: NodeJS.Timeout | undefined;
-        try {
-          const runPromise = handler(args, mergedExtra);
-          const result =
-            softTimeoutMs === null
-              ? await runPromise
-              : await Promise.race([
-                  runPromise,
-                  new Promise<never>((_, reject) => {
-                    timer = setTimeout(() => {
-                      execController.abort();
-                      reject(
-                        new Error(
-                          `TOOL_SOFT_TIMEOUT: Tool "${name}" exceeded ${softTimeoutMs}ms soft limit`
-                        )
-                      );
-                    }, softTimeoutMs);
-                    if (timer.unref) timer.unref();
-                  }),
-                ]);
-          provenance.recordResult(
-            sessionKey,
-            name,
-            args ?? {},
-            result
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        const runWithSemaphore = () =>
+          withSessionToolSemaphore(sessionKey, execController.signal, () =>
+            handler(args, mergedExtra)
           );
-          return result;
-        } catch (err) {
-          provenance.recordThrownError(
-            sessionKey,
-            name,
-            args ?? {},
-            err
+
+        const result =
+          softTimeoutMs === null
+            ? await runWithSemaphore()
+            : await Promise.race([
+                runWithSemaphore(),
+                new Promise<never>((_, reject) => {
+                  timer = setTimeout(() => {
+                    execController.abort();
+                    reject(
+                      new Error(
+                        `TOOL_SOFT_TIMEOUT: Tool "${name}" exceeded ${softTimeoutMs}ms soft limit`
+                      )
+                    );
+                  }, softTimeoutMs);
+                  if (timer.unref) timer.unref();
+                }),
+              ]);
+        provenance.recordResult(
+          sessionKey,
+          name,
+          args ?? {},
+          result
+        );
+        return result;
+      } catch (err) {
+        provenance.recordThrownError(
+          sessionKey,
+          name,
+          args ?? {},
+          err
+        );
+        if (
+          err instanceof Error &&
+          err.message.startsWith("TOOL_SOFT_TIMEOUT:")
+        ) {
+          return createPolicyError(
+            "TOOL_TIMEOUT",
+            err.message.replace("TOOL_SOFT_TIMEOUT: ", ""),
+            "Retry with a narrower scope or path."
           );
-          if (
-            err instanceof Error &&
-            err.message.startsWith("TOOL_SOFT_TIMEOUT:")
-          ) {
-            return createPolicyError(
-              "TOOL_TIMEOUT",
-              err.message.replace("TOOL_SOFT_TIMEOUT: ", ""),
-              "Retry with a narrower scope or path."
-            );
-          }
-          throw err;
-        } finally {
-          if (timer) clearTimeout(timer);
         }
-      });
+        throw err;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     };
 
     let executeTool = () => executeAndRecord(baseExecutionExtra);
