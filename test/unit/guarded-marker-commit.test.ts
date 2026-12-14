@@ -130,8 +130,8 @@ test(
     });
 
     await t.test("does not expand the public MCP registry", () => {
-      assert.equal(ALL_V14_TOOL_NAMES.length, 56);
-      assert.equal(new Set(ALL_V14_TOOL_NAMES).size, 56);
+      assert.equal(ALL_V14_TOOL_NAMES.length, 58);
+      assert.equal(new Set(ALL_V14_TOOL_NAMES).size, 58);
       assert.equal(
         ALL_V14_TOOL_NAMES.includes("guarded_marker_commit"),
         false,

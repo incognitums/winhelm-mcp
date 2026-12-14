@@ -9,7 +9,12 @@ import {
   type SchemaV2PermissionConfig,
   type ToolPolicy,
 } from "../config/schema-v2.js";
-import { ALL_TOOL_NAMES, SPEC_34_TIER_A_TOOL_NAMES, SPEC_34_TIER_B_TOOL_NAMES } from "../tools/registry.js";
+import {
+  ALL_TOOL_NAMES,
+  SPEC_34_TIER_A_TOOL_NAMES,
+  SPEC_34_TIER_B_TOOL_NAMES,
+  V14_8_TOOL_NAMES,
+} from "../tools/registry.js";
 
 export const R0_TOOLS = new Set([
   "file_read",
@@ -41,6 +46,7 @@ export const R0_TOOLS = new Set([
   // AUTO across product profiles; path sources still require read
   // authorization through the normal path-security gate).
   ...SPEC_34_TIER_B_TOOL_NAMES,
+  ...V14_8_TOOL_NAMES,
 ]);
 
 export const R1_TOOLS = new Set([
@@ -82,6 +88,7 @@ const POLICY_CONTROLLED_CURRENT_TOOLS = [
   // Spec 3.4 Tier B tools are R0-class (computation/read-only/monitoring)
   // and receive auto across product profiles per Spec section 5.
   ...SPEC_34_TIER_B_TOOL_NAMES,
+  ...V14_8_TOOL_NAMES,
 ];
 
 export interface PresetBuildOptions {

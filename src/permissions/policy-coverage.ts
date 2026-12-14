@@ -6,6 +6,7 @@
 import {
   ALL_V14_TOOL_NAMES,
   SPEC_34_TIER_B_TOOL_NAMES,
+  V14_8_TOOL_NAMES,
 } from "../tools/registry.js";
 import type {
   ProfilePreset,
@@ -14,7 +15,10 @@ import type {
 } from "../config/schema-v2.js";
 import { R5_TOOLS, buildToolPolicyForPreset } from "./presets.js";
 
-const CANONICAL_TIER_B_SET = new Set<string>(SPEC_34_TIER_B_TOOL_NAMES);
+const CANONICAL_TIER_B_SET = new Set<string>([
+  ...SPEC_34_TIER_B_TOOL_NAMES,
+  ...V14_8_TOOL_NAMES,
+]);
 
 export type PolicyCoverageStatus = "complete" | "backfilled" | "incomplete";
 

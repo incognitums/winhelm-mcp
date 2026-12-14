@@ -223,6 +223,65 @@ export class TaskManager {
   }
 
   /**
+   * Wait up to waitMs for a running task to finish (without killing it), then return trailing logs.
+   */
+  public async waitForTaskLogs(
+    taskId: string,
+    tailLines = 100,
+    waitMs = 0
+  ): Promise<{ logs: string; task: TaskSummary }> {
+    const task = this.tasks.get(taskId);
+    if (!task) {
+      throw new Error(`Background task "${taskId}" not found`);
+    }
+
+    const effectiveWaitMs =
+      typeof waitMs === "number" && Number.isFinite(waitMs) && waitMs > 0
+        ? Math.min(Math.floor(waitMs), 15_000)
+        : 0;
+
+    if (effectiveWaitMs > 0 && task.status === "running") {
+      const deadline = Date.now() + effectiveWaitMs;
+      await new Promise<void>((resolve) => {
+        let settled = false;
+        let pollTimer: NodeJS.Timeout | undefined;
+        let deadlineTimer: NodeJS.Timeout | undefined;
+
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          if (pollTimer) clearInterval(pollTimer);
+          if (deadlineTimer) clearTimeout(deadlineTimer);
+          task.process?.off("close", finish);
+          task.process?.off("exit", finish);
+          task.process?.off("error", finish);
+          resolve();
+        };
+
+        task.process?.once("close", finish);
+        task.process?.once("exit", finish);
+        task.process?.once("error", finish);
+
+        pollTimer = setInterval(() => {
+          if (task.status !== "running" || Date.now() >= deadline) {
+            finish();
+          }
+        }, 150);
+        if (pollTimer.unref) pollTimer.unref();
+
+        deadlineTimer = setTimeout(finish, effectiveWaitMs);
+        if (deadlineTimer.unref) deadlineTimer.unref();
+
+        if (task.status !== "running") {
+          finish();
+        }
+      });
+    }
+
+    return this.getTaskLogs(taskId, tailLines);
+  }
+
+  /**
    * Send text to standard input of a running background task
    */
   public sendInput(taskId: string, input: string): { success: boolean } {

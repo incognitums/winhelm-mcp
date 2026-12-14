@@ -5,6 +5,7 @@ import {
   SCHEMA_V2_TOOL_NAMES,
   SPEC_34_TIER_A_TOOL_NAMES,
   SPEC_34_TIER_B_TOOL_NAMES,
+  V14_8_TOOL_NAMES,
 } from "./registry.js";
 
 export type V13ToolName =
@@ -14,7 +15,8 @@ export type V13ToolName =
 export type V14ToolName =
   | V13ToolName
   | (typeof SPEC_34_TIER_A_TOOL_NAMES)[number]
-  | (typeof SPEC_34_TIER_B_TOOL_NAMES)[number];
+  | (typeof SPEC_34_TIER_B_TOOL_NAMES)[number]
+  | (typeof V14_8_TOOL_NAMES)[number];
 
 export interface WinHelmToolMetadata {
   title: string;
@@ -179,6 +181,11 @@ export const TOOL_METADATA: Record<V14ToolName, WinHelmToolMetadata> = {
     "Extract ZIP archive",
     "Extract a ZIP archive into an allowed writable folder with zip-slip protections.",
     MUTATING
+  ),
+  archive_list: metadata(
+    "List archive entries",
+    "Read the central directory of a ZIP, APK, JAR, or AAB archive and return entry paths, sizes, and CRC-32 metadata without extracting.",
+    READ_ONLY
   ),
   file_tail: metadata(
     "Read file tail",
@@ -389,6 +396,11 @@ export const TOOL_METADATA: Record<V14ToolName, WinHelmToolMetadata> = {
   git_diff_structured: metadata(
     "Read Git diff structured",
     "Return deterministic per-file diff statistics with bounded chunk and line information for an authorized repository, without raw CLI stdout.",
+    READ_ONLY
+  ),
+  git_log_structured: metadata(
+    "Read Git log structured",
+    "Return recent commit history with SHA, author, timestamp, and subject for an authorized repository as structured records instead of raw Git CLI text.",
     READ_ONLY
   ),
 };

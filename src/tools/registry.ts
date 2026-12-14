@@ -91,6 +91,11 @@ export const SPEC_34_TIER_B_TOOL_NAMES = [
   "git_diff_structured",
 ] as const;
 
+export const V14_8_TOOL_NAMES = [
+  "archive_list",
+  "git_log_structured",
+] as const;
+
 export const RECOVERY_TOOL_NAMES = [
   SCHEMA_V2_TOOL_NAMES.WINHELM_STATUS,
   SCHEMA_V2_TOOL_NAMES.WINHELM_JOB_STATUS,
@@ -121,13 +126,13 @@ export const ALL_V13_TOOL_NAMES: string[] = [
 
 /**
  * Canonical v1.4 public surface: the accepted v1.3 surface plus the adopted
- * Spec 3.4 Tier A and Tier B tools. The canonical count is 41 + 9 Tier A +
- * 6 Tier B = 56 when Spec 3.4 is complete.
+ * Spec 3.4 Tier A, Tier B, and v1.4.8 inspection tools (41 + 9 + 6 + 2 = 58).
  */
 export const ALL_V14_TOOL_NAMES: string[] = [
   ...ALL_V13_TOOL_NAMES,
   ...SPEC_34_TIER_A_TOOL_NAMES,
   ...SPEC_34_TIER_B_TOOL_NAMES,
+  ...V14_8_TOOL_NAMES,
 ];
 
 export const PROFILE_CONTROLLED_V13_TOOL_NAMES: string[] = [

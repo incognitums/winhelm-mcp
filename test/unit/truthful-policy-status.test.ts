@@ -20,7 +20,7 @@ describe("Truthful policy & status reporting (Fix 3)", () => {
     }
   });
 
-  it("reflects canonical registered tool count = 56 in status snapshot and winhelm_status", async () => {
+  it("reflects canonical registered tool count = 58 in status snapshot and winhelm_status", async () => {
     tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "winhelm-status-truth-"));
     const configFile = path.join(tempRoot, "winhelm.config.json");
 
@@ -41,23 +41,23 @@ describe("Truthful policy & status reporting (Fix 3)", () => {
 
     const snapshot = buildRuntimeStatusSnapshot(manager);
 
-    // 1. Canonical registered tool count = 56
-    assert.strictEqual(ALL_V14_TOOL_NAMES.length, 56);
-    assert.strictEqual(snapshot.canonicalRegisteredToolCount, 56);
+  // 1. Canonical registered tool count = 58
+  assert.strictEqual(ALL_V14_TOOL_NAMES.length, 58);
+  assert.strictEqual(snapshot.canonicalRegisteredToolCount, 58);
 
-    const gov = snapshot.toolGovernance as any;
-    assert.ok(gov, "toolGovernance object must be present");
-    assert.strictEqual(gov.canonicalRegisteredToolCount, 56);
+  const gov = snapshot.toolGovernance as any;
+  assert.ok(gov, "toolGovernance object must be present");
+  assert.strictEqual(gov.canonicalRegisteredToolCount, 58);
 
-    // 2. winhelm_status tool handler returns this snapshot
-    const server = new McpServer({ name: "status-test", version: "1.0.0" });
-    registerAllTools(server);
-    const tools = (server as any)._registeredTools;
-    const res = await tools.winhelm_status.handler({}, {});
-    const payload = JSON.parse(res.content[0].text);
+  // 2. winhelm_status tool handler returns this snapshot
+  const server = new McpServer({ name: "status-test", version: "1.0.0" });
+  registerAllTools(server);
+  const tools = (server as any)._registeredTools;
+  const res = await tools.winhelm_status.handler({}, {});
+  const payload = JSON.parse(res.content[0].text);
 
-    assert.strictEqual(payload.canonicalRegisteredToolCount, 56);
-    assert.strictEqual(payload.toolGovernance.canonicalRegisteredToolCount, 56);
+  assert.strictEqual(payload.canonicalRegisteredToolCount, 58);
+  assert.strictEqual(payload.toolGovernance.canonicalRegisteredToolCount, 58);
   });
 
   it("explicit 45-style policy map does not falsely report total coverage and truthfully identifies terminal tools", async () => {
@@ -65,7 +65,7 @@ describe("Truthful policy & status reporting (Fix 3)", () => {
     const configFile = path.join(tempRoot, "winhelm.config.json");
 
     // Construct a synthetic 45-tool policy map
-    // (45 tools from canonical surface, leaving out terminal execution tools + 6 others)
+    // (45 tools from canonical surface, leaving out terminal execution tools + 8 others)
     const policyMap: Record<string, string> = {};
     const excludedFromPolicy = new Set([
       "command_run",
@@ -75,6 +75,8 @@ describe("Truthful policy & status reporting (Fix 3)", () => {
       "terminal_task_kill",
       "git_status_structured",
       "git_diff_structured",
+      "git_log_structured",
+      "archive_list",
       "memory_info",
       "process_resource_monitor",
       "json_parse_strict",
@@ -104,10 +106,10 @@ describe("Truthful policy & status reporting (Fix 3)", () => {
     const snapshot = buildRuntimeStatusSnapshot(manager);
     const gov = snapshot.toolGovernance as any;
 
-    // Explicit count is 45, not 56
+    // Explicit count is 45, not 58
     assert.strictEqual(gov.explicitToolPolicyCount, 45);
     assert.strictEqual(gov.explicitPolicySummary.auto, 45);
-    assert.strictEqual(gov.canonicalRegisteredToolCount, 56);
+    assert.strictEqual(gov.canonicalRegisteredToolCount, 58);
 
     // Separately governed terminal tools are identified correctly
     const expectedTerminalTools = [
@@ -121,9 +123,9 @@ describe("Truthful policy & status reporting (Fix 3)", () => {
     assert.strictEqual(gov.terminalGoverningMechanism, "terminal.mode + Approval Mode");
 
     // Unmapped tools count
-    // 56 total - 5 terminal - 45 explicit = 6 unmapped
-    assert.strictEqual(gov.unmappedToolCount, 6);
-    assert.strictEqual(gov.unmappedTools.length, 6);
+    // 58 total - 5 terminal - 45 explicit = 8 unmapped
+    assert.strictEqual(gov.unmappedToolCount, 8);
+    assert.strictEqual(gov.unmappedTools.length, 8);
     assert.ok(gov.unmappedTools.includes("git_status_structured"));
     assert.ok(gov.unmappedTools.includes("json_parse_strict"));
 

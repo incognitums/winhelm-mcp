@@ -130,6 +130,40 @@ export interface ArchiveResult {
   action: "create" | "extract";
 }
 
+export interface ArchiveEntryInfo {
+  name: string;
+  uncompressedBytes: number;
+  compressedBytes: number;
+  crc32: string;
+  isDirectory: boolean;
+}
+
+export interface ArchiveListResult {
+  archivePath: string;
+  totalEntries: number;
+  matchedEntries: number;
+  returnedEntries: number;
+  truncated: boolean;
+  entries: ArchiveEntryInfo[];
+}
+
+export interface ArchiveListEntry {
+  name: string;
+  uncompressedBytes: number;
+  compressedBytes: number;
+  crc32: string;
+  isDirectory: boolean;
+}
+
+export interface ArchiveListResult {
+  archivePath: string;
+  totalEntries: number;
+  matchedEntries: number;
+  returnedEntries: number;
+  truncated: boolean;
+  entries: ArchiveListEntry[];
+}
+
 // Group 2: GPU & Machine Learning
 export interface GpuDetails {
   index: number;

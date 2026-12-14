@@ -14,6 +14,7 @@ import {
   editFileContent,
   extractZip,
   hashFile,
+  listArchiveEntries,
   listDirectory,
   moveFile,
   readFileContent,
@@ -349,6 +350,49 @@ export function registerFileTools(server: McpServer): void {
       } catch (err) {
         return {
           content: [{ type: "text", text: `Zip extraction failed: ${(err as Error).message}` }],
+          isError: true,
+        };
+      }
+    }
+  );
+
+  // 10b. Archive List (Inspect entries without extracting)
+  registerTracedTool(
+    server,
+    "archive_list",
+    {
+      archive_path: z
+        .string()
+        .min(1)
+        .describe("Path to .zip, .apk, .jar, or .aab archive file to inspect"),
+      filter: z
+        .string()
+        .optional()
+        .describe(
+          "Optional case-insensitive substring filter for entry paths (e.g. 'lib/arm64-v8a' or '.so')."
+        ),
+      max_entries: z
+        .number()
+        .int()
+        .min(1)
+        .max(2000)
+        .optional()
+        .describe("Maximum entries to return (default: 500, max: 2000)."),
+    },
+    async ({ archive_path, filter, max_entries }) => {
+      try {
+        const res = await listArchiveEntries(archive_path, {
+          filter,
+          maxEntries: max_entries,
+        });
+        return {
+          content: [{ type: "text", text: JSON.stringify(res, null, 2) }],
+        };
+      } catch (err) {
+        return {
+          content: [
+            { type: "text", text: `Archive listing failed: ${(err as Error).message}` },
+          ],
           isError: true,
         };
       }

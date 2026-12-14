@@ -44,6 +44,8 @@ describe("Work Order D2 — Tier-B Policy Coverage & Persisted-Config Backfill C
     const policy: Record<string, "auto" | "ask" | "off"> = {};
     const excluded = new Set<string>([
       ...SPEC_34_TIER_B_TOOL_NAMES,
+      "archive_list",
+      "git_log_structured",
       "command_run",
       "terminal_run",
       "terminal_task_start",
@@ -313,12 +315,15 @@ describe("Work Order D2 — Tier-B Policy Coverage & Persisted-Config Backfill C
     assert.strictEqual(coverage.policy_covered_public_tool_count, ALL_V14_TOOL_NAMES.length);
     assert.deepStrictEqual(coverage.missing_policy_tools, []);
 
-    // Current acceptance baseline is 56
-    assert.strictEqual(coverage.registered_public_tool_count, 56);
-    assert.strictEqual(coverage.policy_covered_public_tool_count, 56);
+    // Current acceptance baseline is 58
+    assert.strictEqual(coverage.registered_public_tool_count, 58);
+    assert.strictEqual(coverage.policy_covered_public_tool_count, 58);
     assert.strictEqual(coverage.status, "backfilled");
-    assert.strictEqual(coverage.backfilled_policy_tools.length, 6);
-    assert.deepStrictEqual(coverage.backfilled_policy_tools.sort(), [...SPEC_34_TIER_B_TOOL_NAMES].sort());
+    assert.strictEqual(coverage.backfilled_policy_tools.length, 8);
+    assert.deepStrictEqual(
+      coverage.backfilled_policy_tools.sort(),
+      [...SPEC_34_TIER_B_TOOL_NAMES, "archive_list", "git_log_structured"].sort()
+    );
 
     const validation = validatePolicyCoverage(config);
     assert.strictEqual(validation.valid, true);
@@ -392,17 +397,17 @@ describe("Work Order D2 — Tier-B Policy Coverage & Persisted-Config Backfill C
     const snapshot = buildRuntimeStatusSnapshot(manager);
 
     // Machine-testable fields exposed
-    assert.strictEqual(snapshot.registered_public_tool_count, 56);
-    assert.strictEqual(snapshot.policy_covered_public_tool_count, 56);
+    assert.strictEqual(snapshot.registered_public_tool_count, 58);
+    assert.strictEqual(snapshot.policy_covered_public_tool_count, 58);
     assert.deepStrictEqual(snapshot.missing_policy_tools, []);
 
     const policyCoverage = snapshot.policyCoverage as any;
     assert.ok(policyCoverage);
-    assert.strictEqual(policyCoverage.registered_public_tool_count, 56);
-    assert.strictEqual(policyCoverage.policy_covered_public_tool_count, 56);
+    assert.strictEqual(policyCoverage.registered_public_tool_count, 58);
+    assert.strictEqual(policyCoverage.policy_covered_public_tool_count, 58);
     assert.deepStrictEqual(policyCoverage.missing_policy_tools, []);
     assert.strictEqual(policyCoverage.status, "backfilled");
-    assert.strictEqual(policyCoverage.backfilled_policy_tools.length, 6);
+    assert.strictEqual(policyCoverage.backfilled_policy_tools.length, 8);
 
     const configStatus = snapshot.config as any;
     assert.strictEqual(configStatus.valid, true);
@@ -414,8 +419,8 @@ describe("Work Order D2 — Tier-B Policy Coverage & Persisted-Config Backfill C
     const res = await tools.winhelm_status.handler({}, {});
     const payload = JSON.parse(res.content[0].text);
 
-    assert.strictEqual(payload.registered_public_tool_count, 56);
-    assert.strictEqual(payload.policy_covered_public_tool_count, 56);
+    assert.strictEqual(payload.registered_public_tool_count, 58);
+    assert.strictEqual(payload.policy_covered_public_tool_count, 58);
     assert.deepStrictEqual(payload.missing_policy_tools, []);
     assert.strictEqual(payload.policyCoverage.status, "backfilled");
   });
@@ -441,8 +446,8 @@ describe("Work Order D2 — Tier-B Policy Coverage & Persisted-Config Backfill C
 
     assert.strictEqual(coverage.status, "incomplete");
     assert.ok(coverage.missing_policy_tools.length > 0);
-    // 56 registered - 5 terminal = 51 non-terminal missing
-    assert.strictEqual(coverage.missing_policy_tools.length, 51);
+    // 58 registered - 5 terminal = 53 non-terminal missing
+    assert.strictEqual(coverage.missing_policy_tools.length, 53);
     assert.strictEqual(coverage.policy_covered_public_tool_count, 5); // only 5 terminal tools covered
 
     // Status truthfully refuses to report fully healthy
@@ -586,14 +591,14 @@ describe("Work Order D2 — Tier-B Policy Coverage & Persisted-Config Backfill C
         assert.ok(!unresolvedSet.has(tool), `${tool} must not be in unresolved`);
       }
 
-      // Exact counts for sparse config (1 explicit, 6 Tier-B backfilled, 5 terminal, 44 implicit, 0 unresolved)
+      // Exact counts for sparse config (1 explicit, 8 backfilled, 5 terminal, 44 implicit, 0 unresolved)
       assert.strictEqual(explicitSet.size, 1);
-      assert.strictEqual(backfilledSet.size, 6);
+      assert.strictEqual(backfilledSet.size, 8);
       assert.strictEqual(terminalSet.size, 5);
       assert.strictEqual(implicitSet.size, 44);
       assert.strictEqual(unresolvedSet.size, 0);
 
-      // Sum of disjoint sizes equals canonical registered count (56)
+      // Sum of disjoint sizes equals canonical registered count (58)
       const sum =
         explicitSet.size +
         backfilledSet.size +
@@ -601,10 +606,10 @@ describe("Work Order D2 — Tier-B Policy Coverage & Persisted-Config Backfill C
         implicitSet.size +
         unresolvedSet.size;
       assert.strictEqual(sum, ALL_V14_TOOL_NAMES.length);
-      assert.strictEqual(sum, 56);
+      assert.strictEqual(sum, 58);
 
-      // Policy covered equals 56 because implicit fail-closed is a deliberate outcome
-      assert.strictEqual(coverage.policy_covered_public_tool_count, 56);
+      // Policy covered equals 58 because implicit fail-closed is a deliberate outcome
+      assert.strictEqual(coverage.policy_covered_public_tool_count, 58);
       assert.deepStrictEqual(coverage.missing_policy_tools, []);
       assert.strictEqual(coverage.status, "backfilled");
     }
@@ -637,9 +642,9 @@ describe("Work Order D2 — Tier-B Policy Coverage & Persisted-Config Backfill C
     assert.ok(coverage.explicit_policy_tools.includes("git_diff_structured"));
     assert.strictEqual(coverage.explicit_policy_tools.length, 2);
 
-    // backfilled includes the other 5 Tier-B tools, NOT git_diff_structured
+    // backfilled includes the other 5 Tier-B tools + 2 v1.4.8 R0 tools, NOT git_diff_structured
     assert.ok(!coverage.backfilled_policy_tools.includes("git_diff_structured"));
-    assert.strictEqual(coverage.backfilled_policy_tools.length, 5);
+    assert.strictEqual(coverage.backfilled_policy_tools.length, 7);
 
     // rawConfig in ConfigManager has NOT materialized backfilled tools
     const rawInManager = manager.getRawConfig();

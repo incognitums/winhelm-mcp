@@ -3,6 +3,8 @@ import { existsSync, createReadStream, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import type {
+  ArchiveListEntry,
+  ArchiveListResult,
   ArchiveResult,
   DirectoryEntry,
   FileCopyResult,
@@ -692,6 +694,206 @@ export async function extractZip(
     zipPath: resolvedZip,
     targetPath: resolvedTarget,
     action: "extract",
+  };
+}
+
+const EOCD_SIGNATURE = 0x06054b50;
+const ZIP64_EOCD_LOCATOR_SIGNATURE = 0x07064b50;
+const ZIP64_EOCD_SIGNATURE = 0x06064b50;
+const CD_FILE_HEADER_SIGNATURE = 0x02014b50;
+
+function parseZipCentralDirectory(buf: Buffer, expectedEntries?: number): ArchiveListEntry[] {
+  const entries: ArchiveListEntry[] = [];
+  let offset = 0;
+
+  while (offset + 46 <= buf.length) {
+    if (expectedEntries !== undefined && entries.length >= expectedEntries) {
+      break;
+    }
+    const sig = buf.readUInt32LE(offset);
+    if (sig !== CD_FILE_HEADER_SIGNATURE) {
+      throw new Error(`Invalid ZIP central directory entry signature at offset ${offset}`);
+    }
+
+    const crc32Num = buf.readUInt32LE(offset + 16);
+    let compressedBytes = buf.readUInt32LE(offset + 20);
+    let uncompressedBytes = buf.readUInt32LE(offset + 24);
+    const nameLen = buf.readUInt16LE(offset + 28);
+    const extraLen = buf.readUInt16LE(offset + 30);
+    const commentLen = buf.readUInt16LE(offset + 32);
+    const externalAttrs = buf.readUInt32LE(offset + 38);
+
+    const recordEnd = offset + 46 + nameLen + extraLen + commentLen;
+    if (recordEnd > buf.length) {
+      throw new Error("Truncated ZIP central directory entry");
+    }
+
+    const name = buf.subarray(offset + 46, offset + 46 + nameLen).toString("utf8");
+
+    if (
+      (uncompressedBytes === 0xffffffff || compressedBytes === 0xffffffff) &&
+      extraLen >= 4
+    ) {
+      let extraPos = offset + 46 + nameLen;
+      const extraEnd = extraPos + extraLen;
+      while (extraPos + 4 <= extraEnd) {
+        const headerId = buf.readUInt16LE(extraPos);
+        const dataSize = buf.readUInt16LE(extraPos + 2);
+        if (extraPos + 4 + dataSize > extraEnd) break;
+        if (headerId === 0x0001) {
+          let fieldPos = extraPos + 4;
+          if (uncompressedBytes === 0xffffffff && fieldPos + 8 <= extraPos + 4 + dataSize) {
+            uncompressedBytes = Number(buf.readBigUInt64LE(fieldPos));
+            fieldPos += 8;
+          }
+          if (compressedBytes === 0xffffffff && fieldPos + 8 <= extraPos + 4 + dataSize) {
+            compressedBytes = Number(buf.readBigUInt64LE(fieldPos));
+          }
+          break;
+        }
+        extraPos += 4 + dataSize;
+      }
+    }
+
+    const isDirectory =
+      name.endsWith("/") ||
+      name.endsWith("\\") ||
+      ((externalAttrs & 0x10) !== 0 && uncompressedBytes === 0);
+
+    entries.push({
+      name,
+      uncompressedBytes,
+      compressedBytes,
+      crc32: crc32Num.toString(16).padStart(8, "0"),
+      isDirectory,
+    });
+
+    offset = recordEnd;
+  }
+
+  return entries;
+}
+
+/**
+ * List entries inside a ZIP-compatible archive (.zip, .apk, .jar, .aab) by reading
+ * its Central Directory directly in Node.js without extracting or spawning a shell.
+ */
+export async function listArchiveEntries(
+  archivePath: string,
+  options: { filter?: string; maxEntries?: number } = {}
+): Promise<ArchiveListResult> {
+  const configManager = ConfigManager.getInstance();
+  const pathCheck = configManager.checkPathAccess(archivePath, "read");
+  if (!pathCheck.allowed) {
+    throw new Error(pathCheck.reason);
+  }
+
+  const resolved = path.resolve(archivePath);
+  if (!existsSync(resolved)) {
+    throw new Error(`Archive not found: ${archivePath}`);
+  }
+
+  const stat = await fs.stat(resolved);
+  if (stat.isDirectory()) {
+    throw new Error(`Target path is a directory, not an archive file: ${archivePath}`);
+  }
+
+  const fileSize = stat.size;
+  if (fileSize < 22) {
+    throw new Error(`Invalid or corrupt ZIP archive (file too small): ${archivePath}`);
+  }
+
+  const handle = await fs.open(resolved, "r");
+  let allEntries: ArchiveListEntry[];
+  try {
+    const tailLen = Math.min(fileSize, 22 + 65535);
+    const tailStart = fileSize - tailLen;
+    const tailBuf = Buffer.alloc(tailLen);
+    await handle.read(tailBuf, 0, tailLen, tailStart);
+
+    let eocdRelOffset = -1;
+    for (let i = tailLen - 22; i >= 0; i--) {
+      if (tailBuf.readUInt32LE(i) === EOCD_SIGNATURE) {
+        const commentLen = tailBuf.readUInt16LE(i + 20);
+        if (tailStart + i + 22 + commentLen === fileSize) {
+          eocdRelOffset = i;
+          break;
+        }
+        if (eocdRelOffset === -1) {
+          eocdRelOffset = i;
+        }
+      }
+    }
+
+    if (eocdRelOffset === -1) {
+      throw new Error(`Invalid or corrupt ZIP archive (EOCD record not found): ${archivePath}`);
+    }
+
+    const eocdFileOffset = tailStart + eocdRelOffset;
+    let totalEntriesCount = tailBuf.readUInt16LE(eocdRelOffset + 10);
+    let cdSize = tailBuf.readUInt32LE(eocdRelOffset + 12);
+    let cdOffset = tailBuf.readUInt32LE(eocdRelOffset + 16);
+
+    if (
+      (totalEntriesCount === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) &&
+      eocdFileOffset >= 20
+    ) {
+      const locatorBuf = Buffer.alloc(20);
+      await handle.read(locatorBuf, 0, 20, eocdFileOffset - 20);
+      if (locatorBuf.readUInt32LE(0) === ZIP64_EOCD_LOCATOR_SIGNATURE) {
+        const zip64EocdOffset = Number(locatorBuf.readBigUInt64LE(8));
+        if (zip64EocdOffset >= 0 && zip64EocdOffset + 56 <= fileSize) {
+          const z64Buf = Buffer.alloc(56);
+          await handle.read(z64Buf, 0, 56, zip64EocdOffset);
+          if (z64Buf.readUInt32LE(0) === ZIP64_EOCD_SIGNATURE) {
+            totalEntriesCount = Number(z64Buf.readBigUInt64LE(32));
+            cdSize = Number(z64Buf.readBigUInt64LE(40));
+            cdOffset = Number(z64Buf.readBigUInt64LE(48));
+          }
+        }
+      }
+    }
+
+    if (cdOffset < 0 || cdSize < 0 || cdOffset + cdSize > fileSize) {
+      throw new Error(`Invalid or corrupt ZIP central directory bounds: ${archivePath}`);
+    }
+
+    if (cdSize === 0) {
+      allEntries = [];
+    } else {
+      const cdBuf = Buffer.alloc(cdSize);
+      const { bytesRead } = await handle.read(cdBuf, 0, cdSize, cdOffset);
+      allEntries = parseZipCentralDirectory(
+        cdBuf.subarray(0, bytesRead),
+        totalEntriesCount > 0 ? totalEntriesCount : undefined
+      );
+    }
+  } finally {
+    await handle.close();
+  }
+
+  const filterNeedle =
+    typeof options.filter === "string" && options.filter.length > 0
+      ? options.filter.toLowerCase()
+      : null;
+
+  const matched = filterNeedle
+    ? allEntries.filter((entry) => entry.name.toLowerCase().includes(filterNeedle))
+    : allEntries;
+
+  const maxEntries = Math.min(
+    Math.max(1, Math.floor(options.maxEntries ?? 500)),
+    2000
+  );
+  const sliced = matched.slice(0, maxEntries);
+
+  return {
+    archivePath: resolved,
+    totalEntries: allEntries.length,
+    matchedEntries: matched.length,
+    returnedEntries: sliced.length,
+    truncated: matched.length > sliced.length,
+    entries: sliced,
   };
 }
 

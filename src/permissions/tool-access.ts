@@ -104,6 +104,11 @@ export function pathRequirements(toolName: string, args: Record<string, any>): P
         { field: "repo_path", value: args.repo_path, access: "read" },
       ];
 
+    case "git_log_structured":
+      return [
+        { field: "repo_path", value: args.repo_path, access: "read" },
+      ];
+
     case "file_write_atomic":
     case "file_create_exclusive":
       return [
@@ -182,6 +187,9 @@ export function pathRequirements(toolName: string, args: Record<string, any>): P
           denyRootMutation: false,
         },
       ];
+
+    case "archive_list":
+      return [{ field: "archive_path", value: args.archive_path, access: "read" }];
 
     case "pdf_generate":
       return [

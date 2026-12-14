@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.8] - 2026-12-15
+
+### Added
+- Added optional `wait_ms` (0–15000 ms) parameter to `terminal_task_logs` to wait for background task completion or timeout without killing the process, with matching soft-timeout extension in `src/tools/tool-wrapper.ts`.
+- Added read-only `archive_list` tool (`listArchiveEntries` in `src/engine/filesystem.ts`) to inspect `.zip`, `.apk`, `.jar`, and `.aab` central directory entries (`name`, `uncompressedBytes`, `compressedBytes`, `crc32`, `isDirectory`) with `filter` and `max_entries` support.
+- Added `head_sha` to `git_status_structured` and added read-only `git_log_structured` tool (`readGitLogStructured` in `src/engine/git-structured.ts`) for structured commit history inspection (`sha`, `short_sha`, `author_name`, `authored_at`, `subject`).
+- Expanded canonical Schema-v2 public tool surface from 56 to **58 tools**.
+
 ## [1.4.7] - 2026-12-14
 
 ### Changed

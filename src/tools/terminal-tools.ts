@@ -112,10 +112,22 @@ export function registerTerminalTools(server: McpServer): void {
     {
       task_id: z.string().describe("Task ID returned from terminal_task_start"),
       tail_lines: z.number().optional().describe("Number of trailing lines to view (default: 100)"),
+      wait_ms: z
+        .number()
+        .int()
+        .min(0)
+        .max(15000)
+        .optional()
+        .describe(
+          "Optional milliseconds to wait for task completion or new output before returning (default: 0, max: 15000)."
+        ),
     },
-    async ({ task_id, tail_lines = 100 }) => {
+    async ({ task_id, tail_lines = 100, wait_ms = 0 }) => {
       try {
-        const res = taskManager.getTaskLogs(task_id, tail_lines);
+        const res =
+          wait_ms > 0
+            ? await taskManager.waitForTaskLogs(task_id, tail_lines, wait_ms)
+            : taskManager.getTaskLogs(task_id, tail_lines);
         return {
           content: [
             {

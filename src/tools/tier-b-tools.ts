@@ -22,6 +22,7 @@ import {
 import {
   readGitStatusStructured,
   readGitDiffStructured,
+  readGitLogStructured,
 } from "../engine/git-structured.js";
 import { approvalSessionKey } from "../approval/provenance.js";
 import { resolveRequestPath } from "../permissions/request-paths.js";
@@ -333,6 +334,42 @@ export function registerTierBTools(server: McpServer): void {
         };
       } catch (err) {
         return toStructuredToolErrorResult(err, "GIT_DIFF_FAILED");
+      }
+    }
+  );
+
+  // B7 — Structured Git log
+  registerTracedTool(
+    server,
+    "git_log_structured",
+    {
+      repo_path: z
+        .string()
+        .min(1)
+        .describe(
+          "Repository or work-tree path inside an allowed read root; the resolved work-tree toplevel must stay inside the authorized boundary."
+        ),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(50)
+        .optional()
+        .describe("Number of recent commits to return (default: 10, max: 50)."),
+      ref: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Optional branch, tag, or commit ref (default: HEAD)."),
+    },
+    async ({ repo_path, limit, ref }) => {
+      try {
+        const result = await readGitLogStructured(repo_path, limit, ref);
+        return {
+          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        };
+      } catch (err) {
+        return toStructuredToolErrorResult(err, "GIT_LOG_FAILED");
       }
     }
   );

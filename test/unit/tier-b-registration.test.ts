@@ -70,12 +70,12 @@ function v2Config(folders: string[]): SchemaV2PermissionConfig {
 }
 
 test("Tier B registration, metadata, and security integration", async (t) => {
-  await t.test("canonical v1.4 surface is exactly the 56-tool completed set", () => {
+  await t.test("canonical v1.4 surface is the 58-tool completed set", () => {
     assert.equal(ALL_V13_TOOL_NAMES.length, 41);
     assert.equal(SPEC_34_TIER_A_TOOL_NAMES.length, 9);
     assert.equal(TIER_B_NAMES.length, 6);
-    assert.equal(ALL_V14_TOOL_NAMES.length, 56);
-    assert.equal(new Set(ALL_V14_TOOL_NAMES).size, 56, "no duplicate tool names");
+    assert.equal(ALL_V14_TOOL_NAMES.length, 58);
+    assert.equal(new Set(ALL_V14_TOOL_NAMES).size, 58, "no duplicate tool names");
   });
 
   await t.test("all six public names register exactly once with metadata", async () => {
@@ -105,15 +105,15 @@ test("Tier B registration, metadata, and security integration", async (t) => {
         TIER_B_NAMES.includes(name)
       );
       assert.equal(registeredTierB.length, 6, "each Tier B name registers exactly once");
-      assert.equal(Object.keys(registered).length, 56);
+      assert.equal(Object.keys(registered).length, 58);
     } finally {
       ConfigManager.resetInstance();
       await fs.rm(dir, { recursive: true, force: true });
     }
   });
 
-  await t.test("metadata exists for all six tools and the registry lints clean at 56", () => {
-    assert.equal(Object.keys(TOOL_METADATA).length, 56);
+  await t.test("metadata exists for all six tools and the registry lints clean at 58", () => {
+    assert.equal(Object.keys(TOOL_METADATA).length, 58);
     assert.deepStrictEqual(validateToolMetadataRegistry(), []);
     for (const name of TIER_B_NAMES) {
       const metadata = getToolMetadata(name);

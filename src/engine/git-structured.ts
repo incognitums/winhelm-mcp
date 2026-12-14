@@ -193,6 +193,7 @@ export interface GitStatusStructuredResult {
   repository: string;
   toplevel: string;
   branch: string | null;
+  head_sha: string | null;
   ahead: number | null;
   behind: number | null;
   clean: boolean;
@@ -320,10 +321,17 @@ export async function readGitStatusStructured(
     }
   }
 
+  const headProbe = await runGit(repo.toplevel, ["rev-parse", "--short", "HEAD"], false);
+  const headSha =
+    headProbe.code === 0
+      ? headProbe.stdout.toString("utf8").trim() || null
+      : null;
+
   return {
     repository: repo.requested,
     toplevel: repo.toplevel,
     branch,
+    head_sha: headSha,
     ahead,
     behind,
     clean:
@@ -335,6 +343,95 @@ export async function readGitStatusStructured(
     unstaged_modified: unstaged,
     untracked,
     unmerged,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* git_log_structured                                                  */
+/* ------------------------------------------------------------------ */
+
+export interface GitLogCommitEntry {
+  sha: string;
+  short_sha: string;
+  author_name: string;
+  authored_at: string;
+  subject: string;
+}
+
+export interface GitLogStructuredResult {
+  toplevel: string;
+  ref: string;
+  head_sha: string | null;
+  commits: GitLogCommitEntry[];
+}
+
+export async function readGitLogStructured(
+  repoPath: string,
+  limit = 10,
+  ref?: string
+): Promise<GitLogStructuredResult> {
+  const repo = await resolveAuthorizedGitRepository(repoPath);
+  const targetRef = ref !== undefined && ref.trim().length > 0 ? ref.trim() : "HEAD";
+
+  if (targetRef.startsWith("-")) {
+    gitError(
+      "GIT_INVALID_REF",
+      `Invalid Git revision ref "${targetRef}": ref must not start with '-'.`,
+      "Provide a valid branch, tag, or commit ref."
+    );
+  }
+
+  const effectiveLimit = Math.min(Math.max(1, Math.floor(limit ?? 10)), 50);
+
+  const headProbe = await runGit(repo.toplevel, ["rev-parse", "--short", "HEAD"], false);
+  const headSha =
+    headProbe.code === 0
+      ? headProbe.stdout.toString("utf8").trim() || null
+      : null;
+
+  if (headSha === null && targetRef === "HEAD") {
+    return {
+      toplevel: repo.toplevel,
+      ref: targetRef,
+      head_sha: null,
+      commits: [],
+    };
+  }
+
+  const logRun = await runGit(repo.toplevel, [
+    "log",
+    `-n${effectiveLimit}`,
+    "--format=%x1e%H%x1f%h%x1f%an%x1f%aI%x1f%s",
+    targetRef,
+    "--",
+  ]);
+
+  const raw = logRun.stdout.toString("utf8");
+  const commits: GitLogCommitEntry[] = [];
+  for (const record of raw.split("\x1e")) {
+    if (!record) continue;
+    const parts = record.split("\x1f");
+    if (parts.length < 5) {
+      gitError(
+        "GIT_LOG_PARSE_FAILED",
+        "Git log output contained a malformed commit record.",
+        "Retry the query; if it persists, report the parser issue."
+      );
+    }
+    commits.push({
+      sha: parts[0],
+      short_sha: parts[1],
+      author_name: parts[2],
+      authored_at: parts[3],
+      subject: parts[4].replace(/\r?\n$/, ""),
+    });
+  }
+
+  return {
+    toplevel: repo.toplevel,
+    ref: targetRef,
+    head_sha: headSha,
+    commits,
   };
 }
 

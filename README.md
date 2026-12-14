@@ -8,17 +8,17 @@
 [![Protocol](https://img.shields.io/badge/MCP-1.9.0-purple.svg)](https://modelcontextprotocol.io/)
 
 > **WinHelm MCP** — *The helm for your Windows workspace.*  
-> A lightweight, production-grade Windows Native Model Context Protocol (MCP) server featuring a built-in Single-Process Web Gateway (Streamable HTTP `/mcp` + Server-Sent Events `/sse`), Real-Time Web Monitor & Approval Dashboard, 56 Canonical System Tools with Schema-v2 Governance & Dynamic Profiles, and MCP File Preview Resource.
+> A lightweight, production-grade Windows Native Model Context Protocol (MCP) server featuring a built-in Single-Process Web Gateway (Streamable HTTP `/mcp` + Server-Sent Events `/sse`), Real-Time Web Monitor & Approval Dashboard, 58 Canonical System Tools with Schema-v2 Governance & Dynamic Profiles, and MCP File Preview Resource.
 
 [📖 Tools Reference](docs/TOOLS.md) • [⚙️ Tool Profiles](docs/PROFILES.md) • [🛡️ Security Architecture](docs/SECURITY.md) • [🎯 Threat Model](docs/THREAT_MODEL.md) • [📜 Terms of Use](TERMS_OF_USE.md) • [💡 Agent Examples](docs/EXAMPLES.md) • [📰 Release Notes](docs/RELEASE_NOTES_V1_4_4.md) • [📝 Changelog](CHANGELOG.md) • [🤝 Contributing](CONTRIBUTING.md)
 
 ---
 
-## Product Status: v1.4.7 (Production / Latest)
+## Product Status: v1.4.8 (Production / Latest)
 
-This repository contains the official release of **WinHelm v1.4.7**: the 56-tool Schema-v2 runtime, Dynamic Internal Ports, Native Approval UX with live-state-authoritative installer integration, refreshed Product Dashboard, and authoritative operational adapters. Package/runtime identity is `1.4.7`. Available on [npm](https://www.npmjs.com/package/winhelm-mcp) and [GitHub Releases](https://github.com/incognitums/winhelm-mcp/releases).
+This repository contains the official release of **WinHelm v1.4.8**: the 58-tool Schema-v2 runtime, Dynamic Internal Ports, Native Approval UX with live-state-authoritative installer integration, refreshed Product Dashboard, and authoritative operational adapters. Package/runtime identity is `1.4.8`. Available on [npm](https://www.npmjs.com/package/winhelm-mcp) and [GitHub Releases](https://github.com/incognitums/winhelm-mcp/releases).
 
-The accepted R8 public-ingress posture remains conservative by default: the Windows ingress service is Manual, the public route is inactive until explicitly activated, and D1 live mode/port 18791 is not part of active v1.4.7 production scope. The standalone Setup Assistant companion is available as a release asset on GitHub Releases.
+The accepted R8 public-ingress posture remains conservative by default: the Windows ingress service is Manual, the public route is inactive until explicitly activated, and D1 live mode/port 18791 is not part of active v1.4.8 production scope. The standalone Setup Assistant companion is available as a release asset on GitHub Releases.
 
 ---
 
@@ -35,7 +35,7 @@ The accepted R8 public-ingress posture remains conservative by default: the Wind
   - [4. Dashboard & Human Approvals](#4-dashboard--human-approvals)
 - [Configuration Modes: Legacy vs. Schema-v2](#configuration-modes-legacy-vs-schema-v2)
 - [Security Profiles & Presets](#security-profiles--presets)
-- [Canonical Tool Registry (56 Tools)](#canonical-tool-registry-56-tools)
+- [Canonical Tool Registry (58 Tools)](#canonical-tool-registry-58-tools)
 - [Human Approval & Cross-Process Coordination](#human-approval--cross-process-coordination)
 - [Client Configuration Reference](#client-configuration-reference)
   - [Claude Desktop (Classic & MSIX)](#1-claude-desktop-claude_desktop_configjson)
@@ -70,7 +70,7 @@ The accepted R8 public-ingress posture remains conservative by default: the Wind
    - **Web Monitor & Approval Dashboard:** `http://<HOST>:<PORT>/` (Interactive metrics, pending approvals, sessions, drives, memory, GPU, and live audit logs)
    - **Interactive File Viewer:** `http://<HOST>:<PORT>/preview?path=...` (Rich Markdown & code viewer with syntax formatting)
    - **Health Check:** `http://<HOST>:<PORT>/health`
-   - **Port behavior:** v1.4.7 supports OS-selected internal ports for clean/automatic topology while existing fixed deployments remain fixed unless explicitly migrated; fixed `8788` remains a supported compatibility configuration.
+   - **Port behavior:** v1.4.8 supports OS-selected internal ports for clean/automatic topology while existing fixed deployments remain fixed unless explicitly migrated; fixed `8788` remains a supported compatibility configuration.
 2. **Schema-v2 Governance & Human Approvals:**
    - Granular folder scoping (`read`, `readwrite`) preventing unauthorized filesystem traversal.
    - Terminal policies (`off`, `ask`, `full`) and risk classifications (R0 to R5).
@@ -128,7 +128,7 @@ flowchart TD
     subgraph Execution["Execution Plane (Owning Process Only)"]
         Engine["Approval Engine (State CAS: approved -> running)"]
         ExecGuard["Invariant: executionCount <= 1"]
-        Tools["56 Canonical System Tools"]
+        Tools["58 Canonical System Tools"]
     end
 
     Claude -->|creates job| ReqMirror
@@ -251,24 +251,25 @@ In schema-v2, profiles represent policy presets that configure folder permission
 
 > Profile capability is evaluated before Approval Mode. `full` terminal configuration means command execution is available to the profile; it does **not** mean prompts are bypassed. Manual asks for permitted state-changing work, Smart is risk-sensitive as summarized above, and Trusted removes routine prompts only for already-permitted actions. Explicit- and mandatory-confirmation floors still ask in every Approval Mode.
 
-> ⚠️ **Note on Dangerous Mode:** An unrestricted `dangerous` mode is **not shipped** in v1.4.7. Safe / Balanced / Power remain the supported product profiles, with Manual / Smart / Trusted as a separate Approval Mode dimension.
+> ⚠️ **Note on Dangerous Mode:** An unrestricted `dangerous` mode is **not shipped** in v1.4.8. Safe / Balanced / Power remain the supported product profiles, with Manual / Smart / Trusted as a separate Approval Mode dimension.
 > 💡 **Legacy Presets:** Named presets (`minimal`, `core`, `dev`, `sysadmin`, `full`) remain supported in schema-v2 as compatibility presets that map to specific tool policy subsets.
 
 ---
 
-## Canonical Tool Registry (56 Tools)
+## Canonical Tool Registry (58 Tools)
 
-WinHelm v1.4.7 defines **56 canonical public tools** in its single source of truth registry (`src/tools/registry.ts`), validated via `npm run lint:tools`:
+WinHelm v1.4.8 defines **58 canonical public tools** in its single source of truth registry (`src/tools/registry.ts`), validated via `npm run lint:tools`:
 
 - **38 legacy tools** across terminal/background tasks, filesystem/search/document, desktop, system/services, and network diagnostics.
 - **3 Schema-v2 execution/recovery tools:** `command_run`, `winhelm_status`, and `winhelm_job_status`.
 - **9 Spec 3.4 Tier A tools:** `file_inspect_batch`, `file_write_atomic`, `file_create_exclusive`, `session_current`, `session_audit_search`, `file_provenance_lookup`, `command_wait`, `file_compare`, and `directory_manifest`.
 - **6 Spec 3.4 Tier B tools:** `json_parse_strict`, `json_canonical_hash`, `memory_info`, `process_resource_monitor`, `git_status_structured`, and `git_diff_structured`.
+- **2 v1.4.8 inspection tools:** `archive_list` and `git_log_structured`.
 
 ### Runtime exposure
 
-- **Legacy configuration compatibility:** the historical legacy surface remains bounded for compatibility and does not define the v1.4.7 public release count.
-- **Schema-v2 v1.4.7:** all **56** canonical public tools are registered; profile/capability policy and Approval Mode are evaluated at call time.
+- **Legacy configuration compatibility:** the historical legacy surface remains bounded for compatibility and does not define the v1.4.8 public release count.
+- **Schema-v2 v1.4.8:** all **58** canonical public tools are registered; profile/capability policy and Approval Mode are evaluated at call time.
 - Capability denial, absolute deny, and mandatory/explicit confirmation remain stronger than Manual / Smart / Trusted Approval Mode.
 
 ---
@@ -362,7 +363,7 @@ winhelm --host 0.0.0.0 --auth my-secret-token
 - **`/sse`** — Server-Sent Events transport endpoint.
 - **`/message`** — POST endpoint for incoming JSON-RPC messages in SSE mode.
 - **`/preview`** — Interactive browser file viewer (`/preview?path=D:\project\README.md`).
-- **`/health`** — Health check probe (`{"status": "ok", "version": "1.4.7"}`).
+- **`/health`** — Health check probe (`{"status": "ok", "version": "1.4.8"}`).
 - **`/admin/approvals`** — Admin approvals list and decision API.
 
 ---
@@ -406,7 +407,7 @@ The following items remain deferred or separately gated:
 ## Documentation & Deep Dive
 
 - 📰 **[Release Notes](docs/RELEASE_NOTES_V1_4_4.md)**: Documentation republish so the npm README matches the repository; no code changes.
-- 📖 **[Tools Reference](docs/TOOLS.md)**: Canonical 56-tool surface, risk/tier organization, and the detailed per-tool specifications currently documented there.
+- 📖 **[Tools Reference](docs/TOOLS.md)**: Canonical 58-tool surface, risk/tier organization, and the detailed per-tool specifications currently documented there.
 - ⚙️ **[Tool Profiles](docs/PROFILES.md)**: Safe, Balanced, Power profiles and legacy preset mapping.
 - 🛡️ **[Security Architecture](docs/SECURITY.md)**: Permissions model, approval lifecycle, and cross-process architecture.
 - 🎯 **[Threat Model](docs/THREAT_MODEL.md)**: STRIDE analysis and trust boundary diagrams.

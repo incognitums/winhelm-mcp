@@ -91,6 +91,9 @@ function getSoftTimeoutMs(name: string, args: any): number | null {
   if (typeof args?.timeout_ms === "number" || typeof args?.timeoutMs === "number") {
     return null;
   }
+  if (typeof args?.wait_ms === "number" && Number.isFinite(args.wait_ms) && args.wait_ms > 0) {
+    return Math.min(Math.max(args.wait_ms + 2000, DEFAULT_TOOL_SOFT_TIMEOUT_MS), 18000);
+  }
   return DEFAULT_TOOL_SOFT_TIMEOUT_MS;
 }
 
