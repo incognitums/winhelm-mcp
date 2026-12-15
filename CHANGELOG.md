@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.9] - 2026-12-15
+
+### Changed
+- Enabled npm provenance signing (`--provenance` with `id-token: write`) in `.github/workflows/npm-publish.yml` so published npm packages carry **Built and signed with provenance** attestations.
+- Made `npm audit` non-blocking (`continue-on-error: true`, `--omit=dev`) in `.github/workflows/security.yml`.
+
 ## [1.4.8] - 2026-12-15
 
 ### Added
