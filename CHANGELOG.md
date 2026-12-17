@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.10] - 2026-12-17
+
+### Added
+- Added `wait_token` (48-char random hex token stored in memory in `RunManager`) returned by `command_run` (`async=true` and auto-detach `still_running`) and accepted by `command_wait` with timing-safe verification to resume waiting across MCP session reconnects without hitting `RUN_PERMISSION_DENIED`.
+- Added optional `compact` boolean parameter to `terminal_task_logs` (`compactBuildLogs` in `src/engine/task-manager.ts`) to collapse repetitive Cargo/Gradle progress lines while always preserving errors, warnings, failures, panics, exceptions, and the last 20 lines (keeping `wait_ms` capped at `15000` ms).
+- Added optional `allow_nonzero_exit` boolean parameter to `terminal_run` to return structured JSON `{ exitCode, stdout, stderr, timedOut, durationMs }` with `isError: false` when a command exits non-zero.
+- Added `test/unit/v1410-features.test.ts` covering `wait_token`, `compact`, `allow_nonzero_exit`, and explicit 58/58 policy coverage.
+
 ## [1.4.9] - 2026-12-15
 
 ### Changed

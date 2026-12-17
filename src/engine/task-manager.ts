@@ -30,6 +30,55 @@ export interface TaskSummary {
   outputLinesCount: number;
 }
 
+const IMPORTANT_LOG_LINE_RE =
+  /\b(error|warning|failed|panic|exception|fatal|unresolved|cannot find|traceback|syntaxerror|typeerror)\b|error:|warning:/i;
+const REPETITIVE_PROGRESS_LINE_RE =
+  /^(?:>\s*Task\s+:|\s*(?:Compiling|Downloading|Downloaded|Checking|Documenting|Fresh|Locking|Updating|Fetching)\s+|\s*\[=*>?\s*\]|\s*\d{1,3}%)/;
+
+/**
+ * Collapse repetitive Cargo/Gradle build progress lines while preserving
+ * errors, warnings, failures, panics, exceptions, and the last 20 lines.
+ */
+export function compactBuildLogs(lines: string[]): string[] {
+  if (lines.length <= 20) return lines;
+  const tailStart = Math.max(0, lines.length - 20);
+  const head = lines.slice(0, tailStart);
+  const tail = lines.slice(tailStart);
+
+  const out: string[] = [];
+  let collapsed = 0;
+
+  const flush = () => {
+    if (collapsed > 0) {
+      out.push(`... [collapsed ${collapsed} repetitive build progress lines]`);
+      collapsed = 0;
+    }
+  };
+
+  for (let i = 0; i < head.length; i++) {
+    const line = head[i];
+    if (IMPORTANT_LOG_LINE_RE.test(line)) {
+      flush();
+      out.push(line);
+      continue;
+    }
+    if (REPETITIVE_PROGRESS_LINE_RE.test(line)) {
+      collapsed += 1;
+      continue;
+    }
+    // Also collapse consecutive identical lines
+    if (i > 0 && line === head[i - 1] && line.trim().length > 0) {
+      collapsed += 1;
+      continue;
+    }
+    flush();
+    out.push(line);
+  }
+  flush();
+
+  return [...out, ...tail];
+}
+
 export class TaskManager {
   private static instance: TaskManager | null = null;
   private tasks = new Map<string, BackgroundTask>();
@@ -199,15 +248,20 @@ export class TaskManager {
   /**
    * Get buffered logs for a task
    */
-  public getTaskLogs(taskId: string, tailLines = 100): { logs: string; task: TaskSummary } {
+  public getTaskLogs(
+    taskId: string,
+    tailLines = 100,
+    options: { compact?: boolean } = {}
+  ): { logs: string; task: TaskSummary } {
     const task = this.tasks.get(taskId);
     if (!task) {
       throw new Error(`Background task "${taskId}" not found`);
     }
 
     const sliced = task.outputBuffer.slice(-tailLines);
+    const rendered = options.compact ? compactBuildLogs(sliced) : sliced;
     return {
-      logs: sliced.join("\n"),
+      logs: rendered.join("\n"),
       task: {
         id: task.id,
         command: task.command,
@@ -228,7 +282,8 @@ export class TaskManager {
   public async waitForTaskLogs(
     taskId: string,
     tailLines = 100,
-    waitMs = 0
+    waitMs = 0,
+    options: { compact?: boolean } = {}
   ): Promise<{ logs: string; task: TaskSummary }> {
     const task = this.tasks.get(taskId);
     if (!task) {
@@ -278,7 +333,7 @@ export class TaskManager {
       });
     }
 
-    return this.getTaskLogs(taskId, tailLines);
+    return this.getTaskLogs(taskId, tailLines, options);
   }
 
   /**

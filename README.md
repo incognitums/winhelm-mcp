@@ -14,9 +14,9 @@
 
 ---
 
-## Product Status: v1.4.9 (Production / Latest)
+## Product Status: v1.4.10 (Production / Latest)
 
-This repository contains the official release of **WinHelm v1.4.9**: the 58-tool Schema-v2 runtime, Dynamic Internal Ports, Native Approval UX with live-state-authoritative installer integration, refreshed Product Dashboard, and authoritative operational adapters. Package/runtime identity is `1.4.9`. Available on [npm](https://www.npmjs.com/package/winhelm-mcp) and [GitHub Releases](https://github.com/incognitums/winhelm-mcp/releases).
+This repository contains the official release of **WinHelm v1.4.10**: the 58-tool Schema-v2 runtime, Dynamic Internal Ports, Native Approval UX with live-state-authoritative installer integration, refreshed Product Dashboard, and authoritative operational adapters. Package/runtime identity is `1.4.10`. Available on [npm](https://www.npmjs.com/package/winhelm-mcp) and [GitHub Releases](https://github.com/incognitums/winhelm-mcp/releases).
 
 The accepted R8 public-ingress posture remains conservative by default: the Windows ingress service is Manual, the public route is inactive until explicitly activated, and D1 live mode/port 18791 is not part of active v1.4.8 production scope. The standalone Setup Assistant companion is available as a release asset on GitHub Releases.
 
@@ -363,7 +363,7 @@ winhelm --host 0.0.0.0 --auth my-secret-token
 - **`/sse`** — Server-Sent Events transport endpoint.
 - **`/message`** — POST endpoint for incoming JSON-RPC messages in SSE mode.
 - **`/preview`** — Interactive browser file viewer (`/preview?path=D:\project\README.md`).
-- **`/health`** — Health check probe (`{"status": "ok", "version": "1.4.9"}`).
+- **`/health`** — Health check probe (`{"status": "ok", "version": "1.4.10"}`).
 - **`/admin/approvals`** — Admin approvals list and decision API.
 
 ---

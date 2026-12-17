@@ -17,8 +17,14 @@ export function registerTerminalTools(server: McpServer): void {
         .number()
         .optional()
         .describe("Maximum execution time in milliseconds (default: 15000)"),
+      allow_nonzero_exit: z
+        .boolean()
+        .optional()
+        .describe(
+          "When true, return structured JSON { exitCode, stdout, stderr, durationMs } without setting isError=true on non-zero exit codes (default: false)."
+        ),
     },
-    async ({ command, cwd, timeout_ms }) => {
+    async ({ command, cwd, timeout_ms, allow_nonzero_exit = false }) => {
       if (ConfigManager.getInstance().isReadOnly()) {
         return {
           content: [{ type: "text", text: "Execution blocked: Server is operating in read-only mode." }],
@@ -27,7 +33,32 @@ export function registerTerminalTools(server: McpServer): void {
       }
       try {
         const effectiveTimeout = timeout_ms ?? 15_000;
+        const startedAt = Date.now();
         const res = await runPowerShell(command, { cwd, timeoutMs: effectiveTimeout });
+        const durationMs = Date.now() - startedAt;
+
+        if (allow_nonzero_exit) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: JSON.stringify(
+                  {
+                    exitCode: res.exitCode,
+                    stdout: res.stdout,
+                    stderr: res.stderr,
+                    timedOut: res.timedOut,
+                    durationMs,
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+            isError: false,
+          };
+        }
+
         let output = "";
         if (res.timedOut) {
           output += `[Command timed out after ${effectiveTimeout}ms]\n`;
@@ -121,13 +152,19 @@ export function registerTerminalTools(server: McpServer): void {
         .describe(
           "Optional milliseconds to wait for task completion or new output before returning (default: 0, max: 15000)."
         ),
+      compact: z
+        .boolean()
+        .optional()
+        .describe(
+          "Collapse repetitive Cargo/Gradle progress lines to save context tokens (default: false)."
+        ),
     },
-    async ({ task_id, tail_lines = 100, wait_ms = 0 }) => {
+    async ({ task_id, tail_lines = 100, wait_ms = 0, compact = false }) => {
       try {
         const res =
           wait_ms > 0
-            ? await taskManager.waitForTaskLogs(task_id, tail_lines, wait_ms)
-            : taskManager.getTaskLogs(task_id, tail_lines);
+            ? await taskManager.waitForTaskLogs(task_id, tail_lines, wait_ms, { compact })
+            : taskManager.getTaskLogs(task_id, tail_lines, { compact });
         return {
           content: [
             {

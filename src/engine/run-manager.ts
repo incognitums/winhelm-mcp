@@ -11,7 +11,7 @@
  *   and never replays them;
  * - command_wait is a non-cancelling wait with session ownership enforced.
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -83,6 +83,7 @@ export class RunManager {
   private readonly live = new Map<string, LiveRun>();
   private readonly finished = new Map<string, RunRecord>();
   private readonly finalResults = new Map<string, RunFinalResult>();
+  private readonly waitTokens = new Map<string, string>();
   private static readonly MAX_RETAINED_FINAL_RESULTS = 256;
 
   /**
@@ -172,6 +173,7 @@ export class RunManager {
       settle,
     };
     this.live.set(runId, live);
+    this.waitTokens.set(runId, randomBytes(24).toString("hex"));
     void this.appendJournalRecord(record).catch(() => {
       // Journal failures never abort a governed run; the in-memory record
       // stays authoritative for this process lifetime.
@@ -204,19 +206,48 @@ export class RunManager {
     return this.finished.get(runId);
   }
 
+  getWaitToken(runId: string): string | undefined {
+    return this.waitTokens.get(runId);
+  }
+
+  verifyWaitToken(runId: string, token: string | undefined): boolean {
+    if (!token || typeof token !== "string") return false;
+    const expected = this.waitTokens.get(runId);
+    if (!expected) return false;
+    const expectedBuf = Buffer.from(expected, "utf8");
+    const actualBuf = Buffer.from(token, "utf8");
+    if (expectedBuf.length !== actualBuf.length) return false;
+    return timingSafeEqual(expectedBuf, actualBuf);
+  }
+
   requireOwnedRun(
     runId: string,
     sessionId: string,
-    principalId?: string
+    principalId?: string,
+    waitToken?: string
   ): LiveRun | RunRecord {
     const live = this.live.get(runId);
     if (live) {
-      this.checkRunOwnership(live, sessionId, principalId);
+      try {
+        this.checkRunOwnership(live, sessionId, principalId);
+      } catch (err) {
+        if (err instanceof RunOwnershipError && this.verifyWaitToken(runId, waitToken)) {
+          return live;
+        }
+        throw err;
+      }
       return live;
     }
     const finished = this.finished.get(runId);
     if (finished) {
-      this.checkRunOwnership(finished, sessionId, principalId);
+      try {
+        this.checkRunOwnership(finished, sessionId, principalId);
+      } catch (err) {
+        if (err instanceof RunOwnershipError && this.verifyWaitToken(runId, waitToken)) {
+          return finished;
+        }
+        throw err;
+      }
       return finished;
     }
     throw new RunNotFoundError();

@@ -193,8 +193,14 @@ export function registerCommandTools(server: McpServer): void {
         .describe(
           "Maximum wait in milliseconds (default: 15000). A wait timeout returns still_running and NEVER cancels or kills the run; 4294967295 and above are rejected."
         ),
+      wait_token: z
+        .string()
+        .optional()
+        .describe(
+          "Optional wait_token returned by command_run to resume waiting after an MCP session reconnect."
+        ),
     },
-    async ({ run_id, timeout_ms }, extra) => {
+    async ({ run_id, timeout_ms, wait_token }, extra) => {
       try {
         const waitTimeoutMs = validatePublicTimeoutMs(timeout_ms ?? 15_000, {
           tool: "command_wait",
@@ -202,8 +208,8 @@ export function registerCommandTools(server: McpServer): void {
         });
         const manager = getRunManager();
         const sessionKey = approvalSessionKey(extra?.sessionId);
-        // Ownership is enforced for live AND terminal records alike.
-        const owned = manager.requireOwnedRun(run_id, sessionKey, extra?.principalId);
+        // Ownership is enforced for live AND terminal records alike (unless valid wait_token is supplied).
+        const owned = manager.requireOwnedRun(run_id, sessionKey, extra?.principalId, wait_token);
         const live = manager.getLive(run_id);
 
         if (!live) {

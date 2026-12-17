@@ -874,6 +874,7 @@ const AUTO_DETACH_TIMEOUT_MS = 15_000;
 
 export interface GovernedCommandRunHandle {
   run_id: string;
+  wait_token?: string;
   status: "running" | "still_running";
   started_at_utc: string;
   pid: number | null;
@@ -945,6 +946,7 @@ export async function runCommandGoverned(
     }
     return {
       run_id: run.run_id,
+      wait_token: manager.getWaitToken(run.run_id),
       status: "running",
       started_at_utc: run.started_at_utc,
       pid,
@@ -969,6 +971,7 @@ export async function runCommandGoverned(
       }
       return {
         run_id: run.run_id,
+        wait_token: manager.getWaitToken(run.run_id),
         status: "still_running",
         started_at_utc: run.started_at_utc,
         pid,
